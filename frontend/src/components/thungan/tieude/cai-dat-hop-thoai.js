@@ -1,0 +1,5 @@
+import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+const CaiDatHopThoai = ({ onClose }) => {
+    return (_jsx("div", { className: "fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-40", onClick: onClose, children: _jsxs("div", { className: "bg-white rounded shadow-lg p-6 min-w-[320px] relative", onClick: (e) => e.stopPropagation(), children: [_jsx("h2", { className: "text-lg font-bold mb-4", children: "C\u00E0i \u0111\u1EB7t h\u1EC7 th\u1ED1ng" }), _jsx("div", { className: "mb-4 text-gray-600", children: "N\u1ED9i dung c\u00E0i \u0111\u1EB7t h\u1EC7 th\u1ED1ng s\u1EBD \u0111\u01B0\u1EE3c \u0111\u1EB7t \u1EDF \u0111\u00E2y." }), _jsx("button", { onClick: onClose, className: "absolute top-2 right-2 text-gray-500 hover:text-gray-800 text-xl font-bold", "aria-label": "\u0110\u00F3ng", children: "\u00D7" }), _jsx("div", { className: "flex justify-end mt-6", children: _jsx("button", { onClick: onClose, className: "px-4 py-2 bg-[#DE6604] text-white rounded hover:bg-orange-600 transition", children: "\u0110\u00F3ng" }) })] }) }));
+};
+export default CaiDatHopThoai;

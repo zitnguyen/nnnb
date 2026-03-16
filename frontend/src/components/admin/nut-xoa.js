@@ -1,0 +1,17 @@
+import { jsx as _jsx } from "react/jsx-runtime";
+import { Button } from "@mui/material";
+import DeleteIcon from "@mui/icons-material/Delete";
+export default function NutXoa() {
+    return (_jsx(Button, { variant: "contained", startIcon: _jsx(DeleteIcon, {}), sx: {
+            backgroundColor: "#F50000", // Màu đỏ đậm
+            borderRadius: "8px", // Bo tròn full
+            fontWeight: "bold", // In đậm
+            textTransform: "none", // Không viết hoa
+            px: 3,
+            py: 1,
+            color: "#fff", // Màu chữ trắng
+            "&:hover": {
+                backgroundColor: "#cc0000", // Màu khi hover
+            },
+        }, children: "X\u00F3a" }));
+}
