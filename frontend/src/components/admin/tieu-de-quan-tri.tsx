@@ -106,46 +106,9 @@ export default function TieuDeQuanTri() {
     }
   };
 
-  const sectionToPlaceholder: Record<string, string> = {
-    danhmuc: "Tìm danh mục...",
-    donhang: "Tìm đơn hàng...",
-    menu: "Tìm món ăn...",
-    banan: "Tìm bàn ăn...",
-    staff: "Tìm nhân viên...",
-    thongke: "Tìm kiếm...",
-  };
-
-  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchQuery(e.target.value);
-  };
-
-  const handleSearchIconClick = () => {
-    setSearchQuery(searchQuery.trim());
-  };
-
   return (
     <header className="flex items-center px-6 bg-[#DE6604] h-20 shadow">
-      {/* SEARCH to, chữ to hơn */}
-      <div className="flex-1 flex items-center min-w-0">
-        <div className="flex items-center bg-white rounded-full px-4 py-2.5 shadow w-full max-w-lg min-w-0">
-          <SearchIcon
-            className="text-gray-500 cursor-pointer"
-            fontSize="medium"
-            onClick={handleSearchIconClick}
-            aria-label="Tìm kiếm"
-          />
-          <input
-            type="text"
-            placeholder={sectionToPlaceholder[currentSection] || "Tìm kiếm..."}
-            className="outline-none ml-3 text-base leading-6 text-gray-900 flex-1 bg-transparent min-w-0 placeholder:text-gray-400"
-            value={searchQuery}
-            onChange={handleSearchChange}
-          />
-        </div>
-      </div>
-
-      {/* PROFILE to hơn, dễ bấm */}
-      <div className="flex items-center text-black gap-4 ml-6 flex-shrink-0">
+      <div className="flex items-center text-black gap-4 ml-auto flex-shrink-0">
         {/* tạm ẩn các icon khác */}
         {SHOW_HEADER_ICONS && <div />}
 

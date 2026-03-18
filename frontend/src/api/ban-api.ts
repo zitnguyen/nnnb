@@ -75,6 +75,12 @@ export function timKiemBanVN(keyword: string, page = 1, per_page = 50) {
   );
 }
 
+// Lấy chi tiết 1 bàn theo id_ban_an
+export async function layBanTheoId(id_ban_an: number) {
+  const res = await http.get(`/get-ban-an-chi-tiet/${id_ban_an}`);
+  return res.data;
+}
+
 /** 5) Tạo bàn */
 export function taoBan(data: Partial<BanAnResponse>) {
   return http.post<ApiResponse<BanAnResponse>>(`/post-ban-an-tao`, data);

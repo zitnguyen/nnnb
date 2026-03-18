@@ -9,7 +9,7 @@ import Alert from "@mui/material/Alert";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import TextField from "@mui/material/TextField";
 
-import { datDon } from "../../api/don-hang-api";
+import { datDon, layDonChuaThanhToan } from "../../api/don-hang-api";
 import { layMonThemOptions } from "../../api/mon-an-api";
 import { ls, TTLs } from "@/api/dang-nhap-api";
 
@@ -171,6 +171,37 @@ const ManHinhGioHang = () => {
     if (!idCuaHang || isNaN(idCuaHang)) {
       alert("Không xác định được cửa hàng. Vui lòng scan QR đúng cửa hàng.");
       return;
+    }
+
+    // Kiểm tra QR hết hạn (dựa trên đơn chưa thanh toán gắn với bàn này, nếu có)
+    try {
+      const donChuaTT = await layDonChuaThanhToan(idCuaHang, idBan);
+      const existingOrder: any = (donChuaTT as any)?.data ?? null;
+      const existingOrderId = existingOrder
+        ? Number(existingOrder.id_don_hang ?? existingOrder.id)
+        : NaN;
+
+      if (existingOrderId && !isNaN(existingOrderId)) {
+        const rawCreated = existingOrder.qr_created_at;
+        if (rawCreated) {
+          const created = new Date(rawCreated);
+          if (!isNaN(created.getTime())) {
+            const hoursOld =
+              (Date.now() - created.getTime()) / (1000 * 60 * 60);
+            if (hoursOld > 12) {
+              try {
+                ls.remove("id_ban");
+              } catch {}
+              localStorage.removeItem("id_ban");
+              alert("QR đã hết hạn, vui lòng quét lại tại bàn");
+              return;
+            }
+          }
+        }
+      }
+    } catch (e) {
+      // Nếu kiểm tra QR lỗi, vẫn cho đặt hàng bình thường
+      console.error("Lỗi kiểm tra hết hạn QR", e);
     }
 
     try {

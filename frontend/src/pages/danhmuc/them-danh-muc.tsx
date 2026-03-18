@@ -3,7 +3,7 @@ import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import BackButton from "../../components/admin/nut-quay-lai";
 import SaveButton from "../../components/admin/nut-luu";
 import { useLocation, useNavigate } from "react-router-dom"; // Import useLocation to access state
-import { useSnackbar } from "notistack";
+import { toast } from "react-toastify";
 import { AxiosError } from "axios";
 import { taoDanhMuc, capNhatDanhMuc } from "../../api/danh-muc-api";
 //import { message } from "antd";
@@ -30,8 +30,6 @@ export default function ThemDanhMuc() {
       setMota(catagory.mo_ta || "");
     }
   }, [catagory]); // Update state when category changes
-  // Nếu có dữ liệu từ state, cập nhật các trường tương ứng
-  const { enqueueSnackbar } = useSnackbar();
   const userStr = localStorage.getItem("user");
   const user = userStr && userStr !== "undefined" ? JSON.parse(userStr) : null;
   const id_cua_hang1: number = user?.id_cua_hang ?? 1;
@@ -56,18 +54,16 @@ export default function ThemDanhMuc() {
     try {
       if (catagory) {
         await capNhatDanhMuc(id_danh_muc, formData);
-        enqueueSnackbar("Cập nhật danh mục thành công!", {
-          variant: "success",
-        });
+        toast.success("Cập nhật danh mục thành công!");
       } else {
         const res: any = await taoDanhMuc(formData);
         const ok = res?.trang_thai === "success";
         if (!ok) {
           const msg = res?.thong_bao || "Không thể tạo danh mục.";
-          enqueueSnackbar(msg, { variant: "error" });
+          toast.error(msg);
           return;
         }
-        enqueueSnackbar("Thêm danh mục thành công!", { variant: "success" });
+        toast.success("Thêm danh mục thành công!");
         setIddanhmuc("");
         setTendanhmuc("");
         setMota("");
@@ -86,9 +82,7 @@ export default function ThemDanhMuc() {
         "❌ Đã xảy ra lỗi khi lưu danh mục:",
         axiosError.response?.data || axiosError.message,
       );
-      enqueueSnackbar("❌ Không thể lưu danh mục. Vui lòng thử lại!", {
-        variant: "error",
-      });
+      toast.error("Không thể lưu danh mục. Vui lòng thử lại!");
     } finally {
       setIsSubmitting(false);
     }

@@ -8,6 +8,7 @@ import AddIcon from "@mui/icons-material/Add";
 import { layTatCaDanhMuc } from "../../api/danh-muc-api";
 import { DEFAULT_ID_CUA_HANG } from "@/config/constants";
 import { layTatCaMonAn } from "../../api/mon-an-api";
+import banApi from "@/api/ban-api";
 import { layMonAnThinhHanh } from "../../api/thong-ke-api";
 import ThemMon from "../../components/khachhang/them-mon";
 import { useDebounce } from "../../hooks/useDebounce";
@@ -84,6 +85,7 @@ const ManHinhThucDon = () => {
 
   // Giá trị hiển thị Bàn số: ưu tiên URL (khung đầu) -> persisted
   const idBanDisplay = idBanFromUrl || getPersistedParam("id_ban");
+  const [tableName, setTableName] = useState<string | null>(null);
 
   const [soLuongGioHang, setSoLuongGioHang] = useState(0);
 
@@ -136,7 +138,7 @@ const ManHinhThucDon = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [querySearchTerm]);
 
-  // Lưu id từ URL -> storage rồi xóa khỏi URL
+  // Lưu id từ URL -> storage (GIỮ nguyên trên URL để F5 / share link vẫn có id_ban, id_cua_hang)
   useEffect(() => {
     if (!idBanFromUrl && !idCuaHangFromUrl) return;
     if (idBanFromUrl) {
@@ -148,18 +150,35 @@ const ManHinhThucDon = () => {
       localStorage.setItem("id_cua_hang", idCuaHangFromUrl);
       // ls.set('id_cua_hang', idCuaHangFromUrl, TTLs?.gioHang);
     }
-    const clean = new URLSearchParams(location.search);
-    clean.delete("id_ban");
-    clean.delete("id_cua_hang");
-    navigate(
-      {
-        pathname: location.pathname,
-        search: clean.toString() ? `?${clean}` : "",
-      },
-      { replace: true },
-    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idBanFromUrl, idCuaHangFromUrl]);
+
+  // Lấy tên bàn từ ban_an theo id_ban đã lưu
+  useEffect(() => {
+    const idBan = Number(idBanDisplay);
+    if (!idBan || Number.isNaN(idBan)) {
+      setTableName(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await banApi.layBanTheoId(idBan);
+        const raw = res?.data ?? res;
+        const ten =
+          raw?.ten_ban ??
+          raw?.ban_an?.ten_ban ??
+          raw?.table_name ??
+          `Bàn ${idBan}`;
+        if (!cancelled) setTableName(ten);
+      } catch {
+        if (!cancelled) setTableName(`Bàn ${idBan}`);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [idBanDisplay]);
 
   // Tải danh mục
   useEffect(() => {
@@ -194,40 +213,12 @@ const ManHinhThucDon = () => {
         );
         // Backend trả { data: [...] } hoặc { data: { data: [...] } }; hỗ trợ cả res là body trực tiếp
         const raw = res && typeof res === "object" && "data" in res ? res.data : res;
-        let list =
+        const list: MonAn[] =
           Array.isArray(raw) ? raw
           : Array.isArray((raw as any)?.data) ? (raw as any).data
           : Array.isArray((raw as any)?.items) ? (raw as any).items
           : [];
         const lastPage = raw?.last_page ?? 1;
-        const idCuaHang = idCuaHangFromUrl ? Number(idCuaHangFromUrl) : Number(getPersistedParam("id_cua_hang")) || 0;
-        if (idCuaHang && list.length > 0) {
-          try {
-            const trendRes = await layMonAnThinhHanh(idCuaHang);
-            const trendList = trendRes?.data ?? trendRes?.du_lieu ?? trendRes?.trendingMenus ?? [];
-            const trendIds = Array.isArray(trendList)
-              ? trendList
-                  .slice()
-                  .sort((a: any, b: any) => (b?.total_sold ?? 0) - (a?.total_sold ?? 0))
-                  .map((x: any) => x?.id_mon_an)
-                  .filter(Boolean)
-              : [];
-            if (trendIds.length > 0) {
-              const byId = new Map(list.map((m: MonAn) => [m.id_mon_an, m]));
-              const sorted: MonAn[] = [];
-              trendIds.forEach((id: number) => {
-                const m = byId.get(id);
-                if (m) sorted.push(m);
-              });
-              list.forEach((m: MonAn) => {
-                if (!trendIds.includes(m.id_mon_an)) sorted.push(m);
-              });
-              list = sorted;
-            }
-          } catch {
-            /* ignore: giữ thứ tự mặc định */
-          }
-        }
         if (!cancelled) {
           setMenuItems(list);
           setTotalPages(lastPage);
@@ -260,13 +251,21 @@ const ManHinhThucDon = () => {
     setCurrentPage(1);
   }, [debouncedSearchTerm, idDanhMucFromUrl]);
 
-  // Đồng bộ URL (chỉ q, id_danh_muc, page)
+  // Đồng bộ URL: GIỮ id_ban & id_cua_hang, thêm q, id_danh_muc, page
   useEffect(() => {
     const timer = setTimeout(() => {
       const params = new URLSearchParams();
-      if (debouncedSearchTerm.trim())
+
+      // luôn giữ id_ban & id_cua_hang trên URL nếu có
+      if (idBanFromUrl) params.set("id_ban", idBanFromUrl);
+      if (idCuaHangFromUrl) params.set("id_cua_hang", idCuaHangFromUrl);
+
+      if (debouncedSearchTerm.trim()) {
         params.set("q", debouncedSearchTerm.trim());
-      if (idDanhMucFromUrl) params.set("id_danh_muc", idDanhMucFromUrl);
+      }
+      if (idDanhMucFromUrl) {
+        params.set("id_danh_muc", idDanhMucFromUrl);
+      }
       params.set("page", String(currentPage));
 
       const newSearch = params.toString();
@@ -328,8 +327,10 @@ const ManHinhThucDon = () => {
         {/* Center: Title */}
         <div className="justify-self-center text-center leading-tight">
           <h1 className="text-base font-semibold tracking-wide">MENU</h1>
-          {idBanDisplay && (
-            <p className="text-[11px] text-gray-500">Bàn số: {idBanDisplay}</p>
+          {tableName && (
+            <p className="text-[11px] text-gray-500">
+              Bàn: {tableName}
+            </p>
           )}
         </div>
 
@@ -463,7 +464,12 @@ const ManHinhThucDon = () => {
                 ? cleanedPath
                 : `http://localhost:8000${cleanedPath}`
               : "/no-image.png";
-            const isAvailable = item.kha_dung === 1 || item.kha_dung === true;
+            // Trạng thái hiển thị cho KH: phụ thuộc cột active là chính
+            const isActive =
+              item.active === undefined || item.active === null
+                ? true
+                : Boolean(Number(item.active));
+            const isAvailable = isActive;
 
             return (
               <div

@@ -55,22 +55,11 @@ export const useAuthProvider = (): AuthContextType => {
       setIsLoading(true);
       const status = await apiCheckLoginStatus();
       if (status.isLoggedIn && status.user) {
-        const tabAlive = sessionStorage.getItem(TAB_KEY) === "1";
-        if (!rememberIsOn() && !tabAlive) {
-          try {
-            await apiLogout();
-          } catch {}
-          sessionStorage.removeItem(TAB_KEY);
-          sessionStorage.removeItem(AUTH_USER_KEY);
-          sessionStorage.removeItem(AUTH_LOGIN_AT_KEY);
-          setUser(null);
-        } else {
-          setUser(status.user);
-          sessionStorage.setItem(AUTH_USER_KEY, JSON.stringify(status.user));
-          if (rememberIsOn()) {
-            sessionStorage.setItem(TAB_KEY, "1");
-          }
-        }
+        // Nếu BE báo đang đăng nhập thì luôn giữ phiên trên FE,
+        // không tự logout nữa để tránh bị "văng" ngoài ý muốn.
+        setUser(status.user);
+        sessionStorage.setItem(AUTH_USER_KEY, JSON.stringify(status.user));
+        sessionStorage.setItem(TAB_KEY, "1");
       } else {
         const loginAt = Math.max(
           lastLoginAtRef.current || 0,

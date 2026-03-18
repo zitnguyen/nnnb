@@ -169,13 +169,8 @@ export default function QuanLyDonHang() {
 
   const layTrangThaiBan = (id_ban_an: number): string => {
     const t = tables.find((x) => x.id_ban_an === id_ban_an);
-    const raw = (t?.trang_thai ?? "Không xác định").toString().trim();
-    const lower = raw.normalize("NFC").toLowerCase();
-    if (["trống", "trong", "empty", "available"].includes(lower))
-      return "trống";
-    if (["đang dùng", "dang dung", "occupied", "busy"].includes(lower))
-      return "đang dùng";
-    return "Không xác định";
+    // Lấy đúng trạng thái gốc từ DB (bảng ban_an), không suy diễn
+    return t?.trang_thai ?? "Không xác định";
   };
 
   // ===== Helpers: tiền/TT thanh toán/TT đơn =====

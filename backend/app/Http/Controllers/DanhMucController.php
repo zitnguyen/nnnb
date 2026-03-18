@@ -45,46 +45,10 @@ class DanhMucController extends Controller
     public function laydanhsachdanhmuc(Request $request): JsonResponse
     {
         try {
-            $user = $this->getCurrentUser($request);
-            $enterpriseId = null;
-
-            if ($user && $user->id_doanh_nghiep) {
-                $enterpriseId = (int) $user->id_doanh_nghiep;
-            }
-            if (!$enterpriseId) {
-                $enterpriseId = $request->integer('id_doanh_nghiep') ?: null;
-            }
-            // Khách không đăng nhập: lấy doanh nghiệp theo id_cua_hang (QR/link) hoặc cửa hàng đầu tiên
-            if (!$enterpriseId) {
-                $idCuaHang = $request->integer('id_cua_hang') ?: null;
-                if ($idCuaHang) {
-                    $cuaHang = CuaHang::find($idCuaHang);
-                    if ($cuaHang && $cuaHang->id_doanh_nghiep) {
-                        $enterpriseId = (int) $cuaHang->id_doanh_nghiep;
-                    }
-                }
-                if (!$enterpriseId) {
-                    $first = CuaHang::whereNotNull('id_doanh_nghiep')->first();
-                    if ($first) {
-                        $enterpriseId = (int) $first->id_doanh_nghiep;
-                    }
-                }
-            }
-
-            if (!$enterpriseId) {
-                return response()->json([
-                    'trang_thai' => 'success',
-                    'du_lieu' => [],
-                    'thong_bao' => 'Không có danh mục',
-                    'tong_so' => 0,
-                ], 200);
-            }
-
             $limit = $request->input('limit');
 
-            $query = DanhMuc::query()
-                ->where('id_doanh_nghiep', $enterpriseId)
-                ->where('active', 1);
+            // Lấy toàn bộ danh mục, không lọc theo doanh nghiệp hay trạng thái active
+            $query = DanhMuc::query();
 
             if (!empty($limit)) {
                 $query->limit(min((int)$limit, 50));
@@ -365,13 +329,13 @@ class DanhMucController extends Controller
                 ], 403);
             }
 
-            $danhMuc->active = 0;
-            $danhMuc->save();
+            // Xóa hẳn bản ghi khỏi database
+            $danhMuc->delete();
 
             return response()->json([
                 'trang_thai' => 'success',
-                'thong_bao' => 'Danh mục đã được ẩn',
-                'du_lieu' => $danhMuc,
+                'thong_bao' => 'Danh mục đã được xóa',
+                'du_lieu' => null,
             ]);
         } catch (\Exception $e) {
             Log::error('DanhMuc xoadanhmuc error: ' . $e->getMessage());

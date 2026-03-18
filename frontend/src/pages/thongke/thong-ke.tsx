@@ -232,9 +232,7 @@ export default function ThongKe() {
     const periodParam =
       dateRangeFilter.period === "day"
         ? "daily"
-        : dateRangeFilter.period === "month"
-          ? "monthly"
-          : "daily";
+        : "monthly"; // month & year đều gom theo tháng
     layBaoCaoKhoangThoi(
       dateRangeFilter.from,
       dateRangeFilter.to,

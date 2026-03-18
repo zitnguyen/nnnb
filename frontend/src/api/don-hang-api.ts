@@ -199,6 +199,12 @@ export async function layDonChuaThanhToan(
   return res.data as { status?: string; message: string; data?: any };
 }
 
+// 10b) Kiểm tra hết hạn QR theo id_don_hang
+export async function kiemTraHetHanQr(id_don_hang: number) {
+  const res = await http.get(`/get-check-qr-expiry/${id_don_hang}`);
+  return res.data as any;
+}
+
 export function luuHoaDonTam(payload: any) {
   return http.post("/post-hoa-don-tam", payload);
 }

@@ -123,7 +123,6 @@ export default function QuanLyDanhMucDoanhNghiep() {
         throw new Error("Không xác định được doanh nghiệp để lưu danh mục");
 
       if (isEdit && editId) {
-        // Không gửi id_doanh_nghiep khi cập nhật để tránh 403 do kiểm tra chuyển DN
         await capNhatDanhMuc(editId, {
           ten_danh_muc: ten.trim(),
           mo_ta: moTa.trim(),

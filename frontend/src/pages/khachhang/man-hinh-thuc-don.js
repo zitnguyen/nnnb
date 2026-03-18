@@ -94,26 +94,16 @@ const ManHinhThucDon = () => {
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [querySearchTerm]);
-    // Lưu id từ URL -> storage rồi xóa khỏi URL
+    // Lưu id từ URL -> storage (GIỮ nguyên trên URL để F5/share vẫn có id_ban, id_cua_hang)
     useEffect(() => {
         if (!idBanFromUrl && !idCuaHangFromUrl)
             return;
         if (idBanFromUrl) {
             localStorage.setItem("id_ban", idBanFromUrl);
-            // nếu muốn dùng TTL cho id_ban, bỏ comment dòng dưới
-            // ls.set('id_ban', idBanFromUrl, TTLs?.gioHang);
         }
         if (idCuaHangFromUrl) {
             localStorage.setItem("id_cua_hang", idCuaHangFromUrl);
-            // ls.set('id_cua_hang', idCuaHangFromUrl, TTLs?.gioHang);
         }
-        const clean = new URLSearchParams(location.search);
-        clean.delete("id_ban");
-        clean.delete("id_cua_hang");
-        navigate({
-            pathname: location.pathname,
-            search: clean.toString() ? `?${clean}` : "",
-        }, { replace: true });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [idBanFromUrl, idCuaHangFromUrl]);
     // Tải danh mục
@@ -175,10 +165,14 @@ const ManHinhThucDon = () => {
     useEffect(() => {
         setCurrentPage(1);
     }, [debouncedSearchTerm, idDanhMucFromUrl]);
-    // Đồng bộ URL (chỉ q, id_danh_muc, page)
+    // Đồng bộ URL: GIỮ id_ban & id_cua_hang, thêm q, id_danh_muc, page
     useEffect(() => {
         const timer = setTimeout(() => {
             const params = new URLSearchParams();
+            if (idBanFromUrl)
+                params.set("id_ban", idBanFromUrl);
+            if (idCuaHangFromUrl)
+                params.set("id_cua_hang", idCuaHangFromUrl);
             if (debouncedSearchTerm.trim())
                 params.set("q", debouncedSearchTerm.trim());
             if (idDanhMucFromUrl)
@@ -235,7 +229,11 @@ const ManHinhThucDon = () => {
                             ? cleanedPath
                             : `http://localhost:8000${cleanedPath}`
                         : "/no-image.png";
-                    const isAvailable = item.kha_dung === 1 || item.kha_dung === true;
+                    // Trạng thái cho KH: phụ thuộc cột active là chính
+                    const isActive = item.active === undefined || item.active === null
+                        ? true
+                        : Boolean(Number(item.active));
+                    const isAvailable = isActive;
                     return (_jsxs("div", { className: "relative bg-white shadow-md rounded-lg overflow-hidden hover:shadow-lg transition duration-300 flex flex-col", children: [_jsx(Link, { to: {
                                     pathname: `/khachhang/mon-an/${item.id_mon_an}`,
                                     search: buildSafeSearch(),

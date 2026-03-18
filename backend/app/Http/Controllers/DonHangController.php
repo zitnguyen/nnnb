@@ -369,6 +369,10 @@ public function laychitietdonhangtheoid(int $id_don_hang): JsonResponse
                 $donHang->trang_thai_thanh_toan = $trangThai === 'Đã thanh toán' ? 'paid' : ($trangThai === 'Chưa thanh toán' ? 'unpaid' : 'refunded');
                 if ($trangThai === 'Đã thanh toán') {
                     $donHang->trang_thai_don_hang = 'completed';
+
+                    // Sau khi thanh toán: tự động cập nhật tất cả món sang trạng thái "served" (Đã phục vụ)
+                    ChiTietDonHang::where('id_don_hang', $donHang->id_don_hang)
+                        ->update(['trang_thai_che_bien' => 'served']);
                 }
                 $donHang->save();
 
@@ -1279,70 +1283,46 @@ public function laychitietdonhangtheoid(int $id_don_hang): JsonResponse
     public function huyDonHang(Request $request, $id)
     {
         try {
-            // Validate cancellation reason
-            $ly_do = $request->input('li_do_huy'); 
-            if (empty($ly_do)) {
-                return response()->json(['status' => 'error', 'message' => 'Lý do hủy không được để trống'], 400);
-            }
+            // Lý do huỷ: cho phép rỗng, FE đã truyền mặc định "Huỷ bởi admin"
+            $ly_do = $request->input('li_do_huy', 'Huỷ bởi admin');
 
-            // Get the order
+            DB::beginTransaction();
+
+            // Lấy đơn hàng
             $donHang = DonHang::find($id);
             if (!$donHang) {
-                return response()->json(['status' => 'error', 'message' => 'Không tìm thấy đơn hàng'], 404);
+                DB::rollBack();
+                return response()->json([
+                    'status'  => 'error',
+                    'message' => 'Không tìm thấy đơn hàng',
+                ], 404);
             }
 
-            // Check if order can be cancelled (only pending orders can be cancelled)
-            if ($donHang->trang_thai_don_hang === 'cancelled') {
-                return response()->json(['status' => 'error', 'message' => 'Đơn hàng đã hủy rồi, không thể hủy lại'], 400);
-            }
+            // Xoá chi tiết đơn hàng trước
+            ChiTietDonHang::where('id_don_hang', $id)->delete();
 
-            if ($donHang->trang_thai_don_hang === 'completed') {
-                return response()->json(['status' => 'error', 'message' => 'Không thể hủy đơn hàng đã hoàn thành'], 400);
-            }
+            // Xoá bản ghi thanh toán nếu có
+            ThanhToan::where('id_don_hang', $id)->delete();
 
-            // Validate user owns this store (support session + cookie auth)
-            $user = $this->getCurrentUser($request);
-            if (!$user) {
-                return response()->json(['status' => 'error', 'message' => 'Người dùng chưa đăng nhập'], 401);
-            }
-            if ($donHang->id_cua_hang !== $user->id_cua_hang) {
-                return response()->json(['status' => 'error', 'message' => 'Bạn không có quyền hủy đơn này'], 403);
-            }
+            // Cuối cùng xoá đơn hàng
+            $donHang->delete();
 
-            // Determine new payment status after cancellation
-            $new_payment_status = 'unpaid';
-            if ($donHang->trang_thai_thanh_toan === 'paid') {
-                $new_payment_status = 'refunded'; // Mark as refunded if was paid
-            }
-
-            // Update order status
-            $donHang->update([
-                'trang_thai_don_hang' => 'cancelled',
-                'trang_thai_thanh_toan' => $new_payment_status,
-                'li_do_huy' => $ly_do,
-            ]);
-
-            // Update order items to cancelled
-            DB::table('chi_tiet_don_hang')
-                ->where('id_don_hang', $id)
-                ->update(['trang_thai_che_bien' => 'cancelled']);
+            DB::commit();
 
             return response()->json([
-                'status' => 'success', 
-                'message' => 'Hủy đơn hàng thành công',
-                'data' => [
-                    'id_don_hang' => $id,
-                    'trang_thai_don_hang' => 'cancelled',
-                    'trang_thai_thanh_toan' => $new_payment_status,
-                    'li_do_huy' => $ly_do,
-                ]
+                'status'  => 'success',
+                'message' => 'Đã xoá đơn hàng khỏi hệ thống',
+                'data'    => [
+                    'id_don_hang' => (int) $id,
+                    'li_do_huy'   => $ly_do,
+                ],
             ], 200);
-
         } catch (\Exception $e) {
-            \Log::error('Lỗi hủy đơn: ' . $e->getMessage());
+            DB::rollBack();
+            \Log::error('Lỗi hủy/xoá đơn: ' . $e->getMessage());
             return response()->json([
-                'status' => 'error', 
-                'message' => 'Lỗi hệ thống: ' . $e->getMessage()
+                'status'  => 'error',
+                'message' => 'Lỗi hệ thống: ' . $e->getMessage(),
             ], 500);
         }
     }
@@ -1591,5 +1571,54 @@ public function laychitietdonhangtheoid(int $id_don_hang): JsonResponse
             ], 500);
         }
     }
-    
+
+    /**
+     * One-off helper: đồng bộ các đơn đã thanh toán cũ
+     * - Mọi đơn có trạng thái thanh toán thuộc tập paid sẽ:
+     *   + Đặt trang_thai_don_hang = 'completed' (nếu chưa)
+     *   + Set tất cả chi_tiet_don_hang.trang_thai_che_bien = 'Đã phục vụ'
+     */
+    public function fixPaidOrders(): JsonResponse
+    {
+        try {
+            $paidStatuses = ['paid', 'Đã thanh toán', 'da_thanh_toan'];
+
+            $orders = DonHang::whereIn('trang_thai_thanh_toan', $paidStatuses)->get();
+
+            $updatedOrders = 0;
+            $updatedItems  = 0;
+
+            foreach ($orders as $order) {
+                // Cập nhật trạng thái đơn nếu chưa completed
+                if ($order->trang_thai_don_hang !== 'completed') {
+                    $order->trang_thai_don_hang = 'completed';
+                    $order->save();
+                    $updatedOrders++;
+                }
+
+                // Cập nhật trạng thái các món trong đơn
+                $count = ChiTietDonHang::where('id_don_hang', $order->id_don_hang)
+                    ->update(['trang_thai_che_bien' => 'Đã phục vụ']);
+
+                $updatedItems += $count;
+            }
+
+            return response()->json([
+                'status'  => 'success',
+                'message' => 'Đã đồng bộ đơn đã thanh toán',
+                'data'    => [
+                    'so_don_duoc_cap_nhat'   => $updatedOrders,
+                    'so_mon_duoc_cap_nhat'   => $updatedItems,
+                    'tong_don_da_thanh_toan' => $orders->count(),
+                ],
+            ], 200);
+        } catch (\Exception $e) {
+            \Log::error('Lỗi fixPaidOrders: ' . $e->getMessage());
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Lỗi hệ thống: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
 }

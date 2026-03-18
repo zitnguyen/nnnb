@@ -139,6 +139,7 @@ export default function QuanLyThucDon() {
           undefined,
           currentPage,
           rowsPerPage,
+          true, // include cả món inactive để admin thấy hết
         );
         setMenus((items || []) as any);
         setTotalItems(total || (items || []).length || 0);
@@ -171,13 +172,20 @@ export default function QuanLyThucDon() {
   const handleToggle = (id_mon_an: number) => {
     const currentItem = menus.find((i) => i.id_mon_an === id_mon_an);
     if (!currentItem) return;
-    const newStatus = !!!currentItem.kha_dung;
+    // Trạng thái hiển thị CHÍNH dựa vào cột active trong DB
+    const currentStatus = Boolean(Number((currentItem as any).active ?? 1));
+    const newStatus = !currentStatus;
 
     capNhatTrangThaiMonAn(id_mon_an, newStatus)
       .then(() => {
         setMenus((prev) =>
           prev.map((it) =>
-            it.id_mon_an === id_mon_an ? { ...it, kha_dung: newStatus } : it,
+            it.id_mon_an === id_mon_an
+              ? {
+                  ...it,
+                  active: newStatus ? 1 : 0,
+                }
+              : it,
           ),
         );
       })
@@ -416,27 +424,28 @@ export default function QuanLyThucDon() {
                       </td>
 
                       <td className="px-4 py-2">
+                        {/* Trạng thái hiển thị phụ thuộc vào cột active trong bảng mon_an */}
                         <Switch
-                          checked={!!item.kha_dung}
+                          checked={Boolean(item.active)}
                           onChange={() => handleToggle(item.id_mon_an)}
                           sx={{
                             "& .MuiSwitch-thumb": {
-                              backgroundColor: !!item.kha_dung
+                              backgroundColor: item.active
                                 ? "#2ABC2A"
                                 : "#F20F0F",
                             },
                             "& .MuiSwitch-track": {
-                              backgroundColor: !!item.kha_dung
+                              backgroundColor: item.active
                                 ? "#C8FACC"
                                 : "#FFD6D6",
                               opacity: 1,
                             },
                             "& .MuiSwitch-switchBase.Mui-checked": {
-                              color: !!item.kha_dung ? "#2ABC2A" : "#F20F0F",
+                              color: item.active ? "#2ABC2A" : "#F20F0F",
                             },
                             "& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track":
                               {
-                                backgroundColor: !!item.kha_dung
+                                backgroundColor: item.active
                                   ? "#C8FACC"
                                   : "#FFD6D6",
                                 opacity: 1,

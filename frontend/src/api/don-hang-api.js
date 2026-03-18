@@ -75,6 +75,11 @@ export async function layDonChuaThanhToan(id_cua_hang, id_ban_an) {
     });
     return res.data;
 }
+// 10b) Kiểm tra hết hạn QR theo id_don_hang
+export async function kiemTraHetHanQr(id_don_hang) {
+    const res = await http.get(`/get-check-qr-expiry/${id_don_hang}`);
+    return res.data;
+}
 export function luuHoaDonTam(payload) {
     return http.post("/post-hoa-don-tam", payload);
 }
@@ -132,6 +137,7 @@ const orderApi = {
     capNhatTrangThaiDon,
     capNhatDon,
     layDonChuaThanhToan,
+    kiemTraHetHanQr,
     nvLayDanhSachDon,
     nvCapNhatTrangThaiNhieuMon,
     xoaMon,

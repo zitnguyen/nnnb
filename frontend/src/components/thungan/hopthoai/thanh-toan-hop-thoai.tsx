@@ -43,8 +43,8 @@ const ThanhToanHopThoai = ({
   const [khachDua, setKhachDua] = useState<string>("");
   const khachDuaNumber = Number(khachDua) || 0; // Chuyển đổi số tiền khách đưa sang số
 
-  // Tiền thối hiển thị cho khách: làm tròn xuống 1000
-  const tienThoiHienThi = Math.floor((khachDuaNumber - tongCong) / 1000) * 1000;
+  // Tiền thừa = tiền khách đưa - tổng cộng (không làm tròn, không âm)
+  const tienThoiHienThi = Math.max(0, khachDuaNumber - tongCong);
 
   // State phương thức thanh toán
   const [paymentMethod, setPaymentMethod] = useState<string>("Tiền mặt"); // Mặc định là Tiền mặt
@@ -166,10 +166,29 @@ const ThanhToanHopThoai = ({
     "paid",
     "Da thanh toan",
   ];
-  const isAlreadyPaid = Boolean(
-    orderDetail?.trang_thai_thanh_toan &&
-      paidStatuses.includes(String(orderDetail.trang_thai_thanh_toan)),
-  );
+
+  const isAlreadyPaid = (() => {
+    const raw = orderDetail?.trang_thai_thanh_toan;
+    if (raw === null || raw === undefined) return false;
+
+    // Một số API có thể trả dạng số (0/1)
+    if (typeof raw === "number") {
+      return raw > 0;
+    }
+
+    const normalized = String(raw).toLowerCase().trim();
+    const paidVariants = [
+      "đã thanh toán",
+      "da thanh toan",
+      "da_thanh_toan",
+      "paid",
+    ];
+
+    return (
+      paidStatuses.includes(orderDetail?.trang_thai_thanh_toan as string) ||
+      paidVariants.includes(normalized)
+    );
+  })();
 
   const copy = (text: string) => {
     if (navigator?.clipboard?.writeText) {
@@ -265,7 +284,7 @@ const ThanhToanHopThoai = ({
     }
 
     if (isAlreadyPaid) {
-      toast.error("Đơn hàng đã được thanh toán. Không thể thanh toán lại.");
+      toast.error("Đơn hàng đã được thanh toán");
       return;
     }
 
@@ -436,10 +455,7 @@ const ThanhToanHopThoai = ({
                 </div>
                 <div className="flex justify-between mt-1">
                   <span>Tiền thừa:</span>
-                  <b>
-                    {tienThoiHienThi > 0 ? tienThoiHienThi.toLocaleString() : 0}{" "}
-                    đ
-                  </b>
+                  <b>{tienThoiHienThi.toLocaleString("vi-VN")} đ</b>
                 </div>
               </>
             )}
@@ -815,7 +831,7 @@ const ThanhToanHopThoai = ({
             {loading
               ? "Đang xử lý..."
               : isAlreadyPaid
-                ? "Đơn đã thanh toán"
+                ? "Đơn hàng đã được thanh toán"
                 : "Thanh toán"}
           </button>
         </div>

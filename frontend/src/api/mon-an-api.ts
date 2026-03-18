@@ -8,9 +8,17 @@ export async function layTatCaMonAnChuan(
   searchTerm?: string,
   categoryId?: number,
   page = 1,
-  limit = 10
+  limit = 10,
+  includeInactive = false,
 ) {
-  const raw = await layTatCaMonAn(searchTerm, categoryId, page, limit);
+  const raw = await layTatCaMonAn(
+    searchTerm,
+    categoryId,
+    page,
+    limit,
+    undefined,
+    includeInactive,
+  );
   const items =
     (Array.isArray(raw?.data?.data) && raw.data.data) ||
     (Array.isArray(raw?.data) && raw.data) ||
@@ -28,11 +36,13 @@ export async function layTatCaMonAn(
   categoryId?: number,
   page: number = 1,
   limit?: number,
-  idCuaHang?: number
+  idCuaHang?: number,
+  includeInactive = false,
 ) {
   // BE cần id_cua_hang (khi khách không đăng nhập) để lấy món theo cửa hàng/doanh nghiệp
-  const params: Record<string, number | undefined> = {};
+  const params: Record<string, number | undefined | boolean> = {};
   if (idCuaHang) params.id_cua_hang = idCuaHang;
+  if (includeInactive) params.include_inactive = true;
 
   if (searchTerm) {
     const res = await http.get(`/get-mon-an-tim-kiem`, {

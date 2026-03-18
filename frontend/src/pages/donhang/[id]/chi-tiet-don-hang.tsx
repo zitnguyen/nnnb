@@ -64,17 +64,25 @@ export default function ChiTietDonHang() {
     if (!id) return;
     try {
       setLoading(true);
-      const response = await orderApi.layChiTietDon(parseInt(id));
-      const orderData =
-        response.data?.data ||
-        response.data?.du_lieu ||
-        (response.data?.status === "success" ? response.data : null);
+
+      // Dùng hàm đã chuẩn hoá để luôn lấy ra object đơn hàng
+      const orderData = await orderApi.layChiTietDonNormalized(parseInt(id));
+
       if (orderData) {
         const od: any = orderData;
         od.ngay_tao_goc = od.ngay_tao || od.created_at;
         od.ngay_tao = deriveDisplayDate(od.ngay_tao_goc, od);
         setOrder(od);
-        const items = od.chi_tiet_don_hang || [];
+
+        // Đồng bộ key chi tiết món từ nhiều dạng khác nhau của BE
+        const items =
+          (Array.isArray(od?.chi_tiet_don_hangs) && od.chi_tiet_don_hangs) ||
+          (Array.isArray(od?.chi_tiet_don_hang) && od.chi_tiet_don_hang) ||
+          (Array.isArray(od?.chiTietDonHangs) && od.chiTietDonHangs) ||
+          (Array.isArray(od?.chi_tiet_mons) && od.chi_tiet_mons) ||
+          (Array.isArray(od?.items) && od.items) ||
+          [];
+
         setOrderItems(items);
         setEditableItems(items.map((i: any) => ({ ...i })));
         setOriginalItems(items.map((i: any) => ({ ...i })));
@@ -238,6 +246,10 @@ export default function ChiTietDonHang() {
     if (!status) return { text: "Chờ chế biến", color: "info" };
 
     const normalized = status.toLowerCase().trim();
+
+    if (normalized === "pending") {
+      return { text: "Chờ chế biến", color: "info" };
+    }
 
     if (
       normalized.includes("hủy") ||

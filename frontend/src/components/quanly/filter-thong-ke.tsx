@@ -24,17 +24,45 @@ export default function FilterThongKe({
   onYearChange,
   years,
 }: FilterStatisticsProps) {
-  const [period, setPeriod] = useState<"day" | "month" | "year">("month");
+  const [period, setPeriod] = useState<"day" | "month" | "year">("day");
   const [category, setCategory] = useState<number>(0);
-  const [fromDate, setFromDate] = useState<string>(
-    new Date(new Date().getFullYear(), 0, 1).toISOString().split("T")[0],
-  );
-  const [toDate, setToDate] = useState<string>(
+  const [fromDate, setFromDate] = useState<string>(() => {
+    const today = new Date();
+    // Mặc định: 30 ngày gần nhất
+    const thirtyDaysAgo = new Date(today);
+    thirtyDaysAgo.setDate(today.getDate() - 30);
+    return thirtyDaysAgo.toISOString().split("T")[0];
+  });
+  const [toDate, setToDate] = useState<string>(() =>
     new Date().toISOString().split("T")[0],
   );
 
   const handlePeriodChange = (newPeriod: "day" | "month" | "year") => {
     setPeriod(newPeriod);
+
+    const today = new Date();
+
+    if (newPeriod === "day") {
+      // 30 ngày gần nhất
+      const thirtyDaysAgo = new Date(today);
+      thirtyDaysAgo.setDate(today.getDate() - 30);
+      setFromDate(thirtyDaysAgo.toISOString().split("T")[0]);
+      setToDate(today.toISOString().split("T")[0]);
+    } else if (newPeriod === "month") {
+      // Từ đầu tháng đến cuối tháng hiện tại
+      const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+      const endOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+      setFromDate(startOfMonth.toISOString().split("T")[0]);
+      setToDate(endOfMonth.toISOString().split("T")[0]);
+    } else if (newPeriod === "year") {
+      // Cả năm đang chọn (hoặc năm hiện tại nếu chưa chọn)
+      const yearNumber = Number(selectedYear || today.getFullYear());
+      const startOfYear = new Date(yearNumber, 0, 1);
+      const endOfYear = new Date(yearNumber, 11, 31);
+      setFromDate(startOfYear.toISOString().split("T")[0]);
+      setToDate(endOfYear.toISOString().split("T")[0]);
+    }
+
     onPeriodChange?.(newPeriod);
   };
 

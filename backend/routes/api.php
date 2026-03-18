@@ -42,6 +42,8 @@ Route::put('/put-don-hang-cap-nhat-trang-thai/{id_don_hang}',             [DonHa
 Route::put('/put-don-hang-cap-nhat-items/{id_don_hang}',                  [DonHangController::class, 'capnhatdonhang']);
 Route::get('/get-don-hang-chua-thanh-toan',                               [DonHangController::class, 'laydonhangchuathanhtoantheobanvacuahang']);
 Route::post('/post-chuyen-ban',                                            [DonHangController::class, 'chuyenBan']);
+// One-off maintenance: đồng bộ đơn đã thanh toán cũ
+Route::post('/post-fix-don-da-thanh-toan',                                 [DonHangController::class, 'fixPaidOrders']);
 
 /** ------------------------ Danh mục ------------------------ */
 Route::get('/get-danh-muc-tim-kiem',                 [DanhMucController::class, 'timkiemdanhmuc']);

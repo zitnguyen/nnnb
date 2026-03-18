@@ -55,7 +55,7 @@ export default function ThemMonAn() {
       enqueueSnackbar("Bạn không có quyền truy cập trang này", {
         variant: "warning",
       });
-      navigate("/admin/mon-an", { replace: true });
+      navigate("/admin/menu", { replace: true });
     }
   }, [role, enqueueSnackbar, navigate]);
 
@@ -244,7 +244,13 @@ export default function ThemMonAn() {
         enqueueSnackbar("Thêm món ăn thành công", { variant: "success" });
       }
       setDirty(false);
-      navigate("/admin/mon-an");
+
+      // Điều hướng về đúng trang danh sách theo context hiện tại
+      const to =
+        location.pathname.startsWith("/quanlydoanhnghiep")
+          ? "/quanlydoanhnghiep/mon-an"
+          : "/admin/menu";
+      navigate(to);
     } catch (error: unknown) {
       const err = error as any;
       const data = err?.response?.data;

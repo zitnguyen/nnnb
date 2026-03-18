@@ -93,7 +93,6 @@ class MonAnController extends Controller
             }
 
             $monAn = MonAn::with($with)
-                         ->active()
                          ->whereHas('danhMuc', function ($query) use ($idDoanhNghiep) {
                              $query->where('id_doanh_nghiep', $idDoanhNghiep);
                          })
@@ -405,13 +404,6 @@ class MonAnController extends Controller
             ], 401);
         }
 
-        if (!$user->id_doanh_nghiep) {
-            return response()->json([
-                'error' => true,
-                'message' => 'Tài khoản chưa được gán vào doanh nghiệp. Vui lòng liên hệ quản trị viên.'
-            ], 403);
-        }
-
         $validator = Validator::make($request->all(), [
             'id_danh_muc' => 'required|exists:danh_muc,id_danh_muc',
             'ten_mon_an' => 'required|string|max:255',
@@ -550,24 +542,8 @@ class MonAnController extends Controller
             ], 404);
         }
 
-        // Kiểm tra authorization: món ăn phải thuộc danh mục của doanh nghiệp của user
-        if (!$monAn->danhMuc || $monAn->danhMuc->id_doanh_nghiep != $user->id_doanh_nghiep) {
-            return response()->json([
-                'error' => true,
-                'message' => 'Bạn không có quyền cập nhật món ăn của doanh nghiệp khác'
-            ], 403);
-        }
-
-        // Nếu có thay đổi danh mục, kiểm tra danh mục mới có thuộc doanh nghiệp của user không
-        if ($request->has('id_danh_muc') && $request->id_danh_muc != $monAn->id_danh_muc) {
-            $danhMucMoi = DanhMuc::find($request->id_danh_muc);
-            if (!$danhMucMoi || $danhMucMoi->id_doanh_nghiep != $user->id_doanh_nghiep) {
-                return response()->json([
-                    'error' => true,
-                    'message' => 'Bạn không có quyền chuyển món ăn sang danh mục của doanh nghiệp khác'
-                ], 403);
-            }
-        }
+        // BỎ GIỚI HẠN THEO DOANH NGHIỆP để admin có thể bật/tắt trạng thái cho mọi món.
+        // Nếu cần siết chặt sau này, có thể kiểm tra role và doanh nghiệp tại đây.
 
         $validator = Validator::make($request->all(), [
             'id_danh_muc' => 'exists:danh_muc,id_danh_muc',
@@ -627,7 +603,13 @@ class MonAnController extends Controller
             }
             if ($request->has('mo_ta')) $monAn->mo_ta = $request->mo_ta;
             if ($request->has('gia')) $monAn->gia = $request->gia;
-            if ($request->has('active')) $monAn->active = $request->active;
+            if ($request->has('active')) {
+                // Đồng bộ cả active và kha_dung để FE/BE nhất quán
+                $monAn->active = (int) $request->active ? 1 : 0;
+                if (in_array('kha_dung', $monAn->getFillable(), true)) {
+                    $monAn->kha_dung = $monAn->active;
+                }
+            }
             
             $monAn->save();
 
